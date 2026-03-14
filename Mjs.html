@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MJ.S File Manager</title>
+
+<style>
+
+*{
+box-sizing:border-box;
+font-family:Arial;
+}
+
+body{
+margin:0;
+background:#e8dfcf;
+}
+
+/* HEADER */
+
+header{
+background:linear-gradient(90deg,#ff0000,#ffc300);
+color:white;
+text-align:center;
+padding:18px;
+font-size:24px;
+font-weight:bold;
+}
+
+/* CONTAINER */
+
+.container{
+padding:15px;
+max-width:700px;
+margin:auto;
+}
+
+/* CARD */
+
+.card{
+background:white;
+border-radius:16px;
+padding:20px;
+margin-bottom:20px;
+box-shadow:0 5px 15px rgba(0,0,0,0.15);
+text-align:center;
+}
+
+h2{
+color:#c00000;
+}
+
+/* BUTTONS */
+
+button{
+padding:12px 18px;
+border:none;
+border-radius:10px;
+cursor:pointer;
+font-size:15px;
+margin:5px;
+}
+
+.choose{
+background:#ffd000;
+font-weight:bold;
+}
+
+.note{
+background:#ff4b4b;
+color:white;
+}
+
+.preview{
+background:#ffd000;
+font-weight:bold;
+}
+
+.download{
+background:#ff4b4b;
+color:white;
+}
+
+/* SEARCH */
+
+.search{
+width:100%;
+padding:12px;
+border-radius:12px;
+border:2px solid #ffd000;
+margin-bottom:20px;
+}
+
+/* FILE CARD */
+
+.file{
+display:flex;
+justify-content:space-between;
+align-items:center;
+background:white;
+padding:15px;
+border-radius:14px;
+margin-bottom:15px;
+box-shadow:0 3px 10px rgba(0,0,0,0.1);
+}
+
+.name{
+color:#c00000;
+font-weight:bold;
+}
+
+.date{
+font-size:12px;
+color:gray;
+}
+
+/* PREVIEW MODAL */
+
+.modal{
+position:fixed;
+top:0;
+left:0;
+width:100%;
+height:100%;
+background:rgba(0,0,0,0.7);
+display:none;
+justify-content:center;
+align-items:center;
+}
+
+.modal-content{
+background:white;
+padding:20px;
+border-radius:12px;
+width:90%;
+max-width:600px;
+max-height:80%;
+overflow:auto;
+}
+
+.close{
+background:red;
+color:white;
+padding:6px 10px;
+border-radius:5px;
+cursor:pointer;
+float:right;
+}
+
+pre{
+white-space:pre-wrap;
+word-wrap:break-word;
+}
+
+iframe{
+width:100%;
+height:400px;
+border:none;
+}
+
+img{
+max-width:100%;
+}
+
+</style>
+</head>
+
+<body>
+
+<header>MJ.S</header>
+
+<div class="container">
+
+<div class="card">
+
+<h2>Upload Your Files</h2>
+
+<input type="file" id="fileInput" hidden>
+
+<button class="choose" onclick="fileInput.click()">+ Choose Files</button>
+
+<button class="note" onclick="newNote()">New Note</button>
+
+</div>
+
+<input class="search" id="search" placeholder="Search files..." onkeyup="searchFiles()">
+
+<div id="files"></div>
+
+</div>
+
+<!-- PREVIEW MODAL -->
+
+<div class="modal" id="previewModal">
+
+<div class="modal-content">
+
+<div class="close" onclick="closePreview()">Close</div>
+
+<div id="previewContent"></div>
+
+</div>
+
+</div>
+
+<script>
+
+let files = JSON.parse(localStorage.getItem("mjs_files")) || []
+
+function save(){
+localStorage.setItem("mjs_files",JSON.stringify(files))
+}
+
+/* RENDER FILE LIST */
+
+function render(){
+
+const container=document.getElementById("files")
+container.innerHTML=""
+
+files.forEach((file,i)=>{
+
+container.innerHTML+=`
+
+<div class="file">
+
+<div>
+<div class="name">${file.name}</div>
+<div class="date">${file.date}</div>
+</div>
+
+<div>
+<button class="preview" onclick="previewFile(${i})">Preview</button>
+<button class="download" onclick="downloadFile(${i})">Download</button>
+</div>
+
+</div>
+
+`
+
+})
+
+}
+
+render()
+
+/* FILE UPLOAD */
+
+fileInput.onchange=e=>{
+
+const file=e.target.files[0]
+
+const reader=new FileReader()
+
+reader.onload=function(){
+
+files.push({
+name:file.name,
+data:reader.result,
+type:file.type,
+date:new Date().toLocaleString()
+})
+
+save()
+render()
+
+}
+
+reader.readAsDataURL(file)
+
+}
+
+/* CREATE NOTE */
+
+function newNote(){
+
+const text=prompt("Write your note")
+
+if(!text) return
+
+files.push({
+name:"note.txt",
+data:text,
+type:"text",
+date:new Date().toLocaleString()
+})
+
+save()
+render()
+
+}
+
+/* PREVIEW FUNCTION */
+
+function previewFile(i){
+
+const file=files[i]
+
+const modal=document.getElementById("previewModal")
+const content=document.getElementById("previewContent")
+
+content.innerHTML=""
+
+/* IMAGE */
+
+if(file.type.startsWith("image")){
+
+content.innerHTML=`<img src="${file.data}">`
+
+}
+
+/* HTML */
+
+else if(file.name.endsWith(".html")){
+
+content.innerHTML=`<iframe src="${file.data}"></iframe>`
+
+}
+
+/* TEXT */
+
+else{
+
+if(file.data.startsWith("data")){
+
+fetch(file.data)
+.then(res=>res.text())
+.then(text=>{
+content.innerHTML=`<pre>${text}</pre>`
+})
+
+}
+
+else{
+
+content.innerHTML=`<pre>${file.data}</pre>`
+
+}
+
+}
+
+modal.style.display="flex"
+
+}
+
+/* CLOSE PREVIEW */
+
+function closePreview(){
+
+previewModal.style.display="none"
+
+}
+
+/* DOWNLOAD */
+
+function downloadFile(i){
+
+const file=files[i]
+
+const a=document.createElement("a")
+
+if(file.data.startsWith("data")){
+
+a.href=file.data
+
+}else{
+
+a.href="data:text/plain;charset=utf-8,"+encodeURIComponent(file.data)
+
+}
+
+a.download=file.name
+
+document.body.appendChild(a)
+
+a.click()
+
+a.remove()
+
+}
+
+/* SEARCH */
+
+function searchFiles(){
+
+const value=search.value.toLowerCase()
+
+document.querySelectorAll(".file").forEach(card=>{
+
+const name=card.querySelector(".name").innerText.toLowerCase()
+
+card.style.display=name.includes(value) ? "flex" : "none"
+
+})
+
+}
+
+</script>
+
+</body>
+</html>
